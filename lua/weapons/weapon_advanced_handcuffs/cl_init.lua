@@ -45,7 +45,6 @@ end
 local function drawHandcuffs(origin, angles, scale)
     if not origin or not angles then return end
     scale = scale or 1
-    local oldBlend = render.GetBlend()
     render.SetMaterial(metalMaterial)
     render.SetColorModulation(0.72, 0.78, 0.86)
     render.SetBlend(1)
@@ -56,7 +55,7 @@ local function drawHandcuffs(origin, angles, scale)
     drawTorus(origin + angles:Up() * 0.1 * scale, angles, 1.0 * scale, 0.28 * scale, 18, 7, 0)
 
     render.SetColorModulation(1, 1, 1)
-    render.SetBlend(oldBlend)
+    render.SetBlend(1)
 end
 
 function SWEP:PreDrawViewModel()
