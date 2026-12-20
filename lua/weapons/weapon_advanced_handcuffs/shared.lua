@@ -6,8 +6,8 @@ SWEP.Category = "Law Enforcement"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
 SWEP.UseHands = true
-SWEP.ViewModel = "models/weapons/c_pistol.mdl"
-SWEP.WorldModel = "models/weapons/w_pistol.mdl"
+SWEP.ViewModel = "models/weapons/w_advanced_handcuffs.mdl"
+SWEP.WorldModel = "models/weapons/w_advanced_handcuffs.mdl"
 SWEP.HoldType = "normal"
 SWEP.DrawAmmo = false
 
