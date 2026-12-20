@@ -20,7 +20,7 @@ def args_after_separator():
 args = args_after_separator()
 source = Path(args["input"]).resolve()
 output = Path(args["output"]).resolve()
-scale = float(args.get("scale", "39.3701"))
+scale = float(args.get("scale", "4.0"))
 output.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
