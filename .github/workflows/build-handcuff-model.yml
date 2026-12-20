@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: handcuff-model-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-model:
