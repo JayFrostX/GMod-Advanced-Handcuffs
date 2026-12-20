@@ -47,7 +47,7 @@ jobs:
       - name: Export GLB geometry to Source SMD and QC
         shell: pwsh
         run: |
-          & "$env:BLENDER_EXE" --background --factory-startup --python "tools\export_handcuffs_smd.py" -- --input "$PWD\build\input\source\cuffs.glb" --output "$PWD\build\source" --scale 39.3701
+          & "$env:BLENDER_EXE" --background --factory-startup --python "tools\export_handcuffs_smd.py" -- --input "$PWD\build\input\source\cuffs.glb" --output "$PWD\build\source" --scale 4.0
           if ($LASTEXITCODE -ne 0) { throw "Blender GLB-to-SMD export failed with exit code $LASTEXITCODE." }
           if (!(Test-Path "build\source\handcuffs.smd")) { throw "SMD export did not produce handcuffs.smd." }
 
