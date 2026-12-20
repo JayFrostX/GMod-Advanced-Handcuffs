@@ -1,33 +1,61 @@
 # Advanced Handcuffs
 
-Standalone Garry's Mod handcuff SWEP for Sandbox and DarkRP.
+A standalone Garry's Mod handcuff SWEP designed for Sandbox and DarkRP.
 
 ## Install
-Place this repository folder inside garrysmod/addons/, then restart the game/server.
 
-Spawn **Advanced Handcuffs** from Weapons > Law Enforcement.
+1. Download the repository as a ZIP.
+2. Place the extracted addon folder in `garrysmod/addons/`.
+3. Restart the game or server.
+4. Spawn **Advanced Handcuffs** from **Weapons > Law Enforcement**.
 
 ## Controls
-- Left click: cuff a target, or release an already cuffed target.
-- Right click: start/stop escorting a cuffed target.
-- Reload: release a cuffed target.
 
-## Included in this first implementation
+- **Left click:** Handcuff a player/NPC, or release a restrained target.
+- **Right click:** Start or stop escorting a restrained target.
+- **Reload:** Release a restrained target.
+
+## Current features
+
 - Server-authoritative restraint state.
-- Standard player and NPC support.
+- Supports players and standard scripted NPC entities (`IsNPC()`).
 - Restrained players cannot move, switch weapons, pick up weapons, use entities, or enter vehicles.
-- Player weapons are temporarily stripped and restored on release.
-- NPCs are placed in a stationary scripted state and their movement/collision settings are restored.
-- Escort behavior for players and NPCs.
+- Player weapons are temporarily removed and restored on release, including the previously active weapon when available.
+- NPCs are restrained in a stationary scripted state.
+- NPC escort uses the NPC's native last-position navigation and forced-go schedule instead of teleporting the NPC with repeated `SetPos()` calls. This allows the NPC's normal locomotion animation to play when its AI/navigation supports the schedule.
+- Player escort movement.
 - Cleanup when players die/disconnect or entities are removed.
-- Permission defaults: admins in Sandbox; DarkRP CP jobs and admins.
+- Default permissions: admins in Sandbox; DarkRP CP jobs and admins.
 
 ## Configuration
-Edit the defaults in lua/autorun/advanced_handcuffs.lua:
-- ADVHC.Config.Range
-- ADVHC.Config.AllowNPCs / AllowPlayers
-- ADVHC.Config.NPCFollowDistance
-- ADVHC.Config.AllowCuffing(ply)
 
-## Current limitations
-This is the initial functional foundation, not yet a finished commercial-grade arrest package. Next planned work includes a proper interaction UI, arrest/jail integration, escape/lockpick mechanics, cuff models and sounds, improved NPC follow locomotion, and compatibility adapters for NextBots/custom actors. Test on a staging server first. It has not been tested in-game by the authoring assistant.
+Edit the defaults in `lua/autorun/advanced_handcuffs.lua`:
+
+- `ADVHC.Config.Range`: cuff interaction range.
+- `ADVHC.Config.AllowNPCs`: enable/disable NPC restraints.
+- `ADVHC.Config.AllowPlayers`: enable/disable player restraints.
+- `ADVHC.Config.NPCFollowDistance`: NPC distance behind the escorting officer.
+- `ADVHC.Config.NPCFollowUpdate`: how often the NPC follow destination is refreshed.
+- `ADVHC.Config.PlayerEscortSpeed`: escorted player movement speed.
+- `ADVHC.Config.AllowCuffing(ply)`: permission callback.
+
+Example permission customization:
+
+```lua
+ADVHC.Config.AllowCuffing = function(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return false end
+    if ply:IsAdmin() then return true end
+    return DarkRP and ply.isCP and ply:isCP() or false
+end
+```
+
+## Compatibility notes
+
+- NPC escort depends on the NPC having a functional native navigator and supporting `SCHED_FORCED_GO`. Some custom NPCs disable or replace normal Source NPC navigation and may not follow.
+- NextBots and custom non-NPC actors are not supported by this version.
+- DarkRP job permissions depend on the server's DarkRP CP job setup.
+- Test on a staging server before deploying to a live server.
+
+## Not implemented yet
+
+This is still an evolving addon. Arrest/jail integration, escape and lockpick mechanics, a dedicated interaction menu, confiscation/inspection, custom cuff models, and sound/animation polish are not included yet.
