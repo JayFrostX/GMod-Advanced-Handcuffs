@@ -1,0 +1,171 @@
+name: Build handcuff Source model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "handcuffs.zip"
+      - "tools/export_handcuffs_smd.py"
+      - ".github/workflows/build-handcuff-model.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: handcuff-model-build
+  cancel-in-progress: false
+
+jobs:
+  build-model:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out addon
+        uses: actions/checkout@v4
+
+      - name: Verify and extract uploaded asset pack
+        shell: pwsh
+        run: |
+          if (!(Test-Path "handcuffs.zip")) { throw "handcuffs.zip is missing from the repository root." }
+          $inputRoot = Join-Path $PWD "build\input"
+          New-Item -ItemType Directory -Force -Path $inputRoot | Out-Null
+          Expand-Archive -LiteralPath "handcuffs.zip" -DestinationPath $inputRoot -Force
+          $glb = Join-Path $inputRoot "source\cuffs.glb"
+          if (!(Test-Path $glb)) { throw "Expected source/cuffs.glb inside handcuffs.zip." }
+          Get-ChildItem $inputRoot -Recurse | Select-Object FullName,Length | Format-Table -AutoSize
+
+      - name: Download Blender
+        shell: pwsh
+        run: |
+          $url = "https://download.blender.org/release/Blender4.2/blender-4.2.3-windows-x64.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\blender.zip"
+          Expand-Archive "$env:RUNNER_TEMP\blender.zip" "$env:RUNNER_TEMP\blender" -Force
+          $blender = Get-ChildItem "$env:RUNNER_TEMP\blender" -Recurse -Filter blender.exe | Select-Object -First 1
+          if (!$blender) { throw "Blender executable was not found after extraction." }
+          "BLENDER_EXE=$($blender.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Export GLB geometry to Source SMD and QC
+        shell: pwsh
+        run: |
+          & "$env:BLENDER_EXE" --background --factory-startup --python "tools\export_handcuffs_smd.py" -- --input "$PWD\build\input\source\cuffs.glb" --output "$PWD\build\source" --scale 39.3701
+          if ($LASTEXITCODE -ne 0) { throw "Blender GLB-to-SMD export failed with exit code $LASTEXITCODE." }
+          if (!(Test-Path "build\source\handcuffs.smd")) { throw "SMD export did not produce handcuffs.smd." }
+
+      - name: Download Source model compiler
+        shell: pwsh
+        run: |
+          $url = "https://github.com/DeadZoneLuna/StudioMDL-CE/archive/refs/heads/main.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\studiomdl-ce.zip"
+          Expand-Archive "$env:RUNNER_TEMP\studiomdl-ce.zip" "$env:RUNNER_TEMP\studiomdl-ce" -Force
+          $compiler = Get-ChildItem "$env:RUNNER_TEMP\studiomdl-ce" -Recurse -Filter cestudiomdl.exe | Select-Object -First 1
+          if (!$compiler) { throw "StudioMDL-CE compiler was not found." }
+          "STUDIOMDL_EXE=$($compiler.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "STUDIOMDL_DIR=$($compiler.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Download VTF texture compiler
+        shell: pwsh
+        run: |
+          $url = "https://raw.githubusercontent.com/nemstools/nemstools.github.io/master/files/vtflib132-bin.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\vtflib.zip"
+          Expand-Archive "$env:RUNNER_TEMP\vtflib.zip" "$env:RUNNER_TEMP\vtflib" -Force
+          $vtfcmd = Get-ChildItem "$env:RUNNER_TEMP\vtflib" -Recurse -Filter VTFCmd.exe | Select-Object -First 1
+          if (!$vtfcmd) { throw "VTFCmd.exe was not found in the VTFLib binary archive." }
+          "VTFCMD_EXE=$($vtfcmd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VTFCMD_DIR=$($vtfcmd.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build Source materials and VMT
+        shell: pwsh
+        run: |
+          $gameRoot = Join-Path $PWD "build\gmod"
+          $materialRoot = Join-Path $gameRoot "materials\models\weapons\advanced_handcuffs"
+          New-Item -ItemType Directory -Force -Path $materialRoot | Out-Null
+
+          $diffuse = Join-Path $PWD "build\input\textures\Body_D_1.png"
+          $normal = Join-Path $PWD "build\input\textures\Body_N_0.png"
+          if (!(Test-Path $diffuse)) { throw "Diffuse map Body_D_1.png is missing." }
+          if (!(Test-Path $normal)) { throw "Normal map Body_N_0.png is missing." }
+
+          Copy-Item $diffuse (Join-Path $materialRoot "handcuffs_diffuse.png") -Force
+          Copy-Item $normal (Join-Path $materialRoot "handcuffs_normal.png") -Force
+
+          Push-Location $env:VTFCMD_DIR
+          try {
+            & $env:VTFCMD_EXE -file (Join-Path $materialRoot "handcuffs_diffuse.png") -output $materialRoot -format "dxt5" -silent
+            if ($LASTEXITCODE -ne 0) { throw "VTFCmd failed converting the diffuse texture." }
+            & $env:VTFCMD_EXE -file (Join-Path $materialRoot "handcuffs_normal.png") -output $materialRoot -format "dxt5" -normal -silent
+            if ($LASTEXITCODE -ne 0) { throw "VTFCmd failed converting the normal texture." }
+          } finally { Pop-Location }
+
+          $diffuseVtf = Join-Path $materialRoot "handcuffs_diffuse.vtf"
+          $normalVtf = Join-Path $materialRoot "handcuffs_normal.vtf"
+          if (!(Test-Path $diffuseVtf)) { throw "VTFCmd did not create handcuffs_diffuse.vtf." }
+          if (!(Test-Path $normalVtf)) { throw "VTFCmd did not create handcuffs_normal.vtf." }
+
+          @'
+          "VertexLitGeneric"
+          {
+              "$basetexture" "models/weapons/advanced_handcuffs/handcuffs_diffuse"
+              "$bumpmap" "models/weapons/advanced_handcuffs/handcuffs_normal"
+              "$phong" "1"
+              "$phongboost" "0.35"
+              "$phongexponent" "18"
+              "$halflambert" "1"
+          }
+          '@ | Set-Content -Encoding ascii (Join-Path $materialRoot "handcuffs.vmt")
+
+          Remove-Item (Join-Path $materialRoot "*.png") -Force
+
+      - name: Compile the GMod model
+        shell: pwsh
+        run: |
+          $gameRoot = Join-Path $PWD "build\gmod"
+          $modelsRoot = Join-Path $gameRoot "models\weapons"
+          New-Item -ItemType Directory -Force -Path $modelsRoot | Out-Null
+          $qc = (Resolve-Path "build\source\handcuffs.qc").Path
+          Push-Location $env:STUDIOMDL_DIR
+          try {
+            & $env:STUDIOMDL_EXE -game $gameRoot $qc
+            if ($LASTEXITCODE -ne 0) { throw "StudioMDL-CE failed with exit code $LASTEXITCODE." }
+          } finally { Pop-Location }
+
+          $mdl = Join-Path $modelsRoot "w_advanced_handcuffs.mdl"
+          if (!(Test-Path $mdl)) { throw "StudioMDL did not produce models/weapons/w_advanced_handcuffs.mdl." }
+          Get-ChildItem $modelsRoot -File | Select-Object Name,Length | Format-Table -AutoSize
+
+      - name: Install compiled model into addon
+        shell: pwsh
+        run: |
+          if (!(Test-Path "build\gmod\models\weapons\w_advanced_handcuffs.mdl")) { throw "Compiled model missing." }
+          New-Item -ItemType Directory -Force -Path "models\weapons" | Out-Null
+          New-Item -ItemType Directory -Force -Path "materials\models\weapons\advanced_handcuffs" | Out-Null
+          Copy-Item "build\gmod\models\weapons\*" "models\weapons\" -Recurse -Force
+          Copy-Item "build\gmod\materials\models\weapons\advanced_handcuffs\*" "materials\models\weapons\advanced_handcuffs\" -Recurse -Force
+          foreach ($ext in @("mdl","vvd")) {
+            if (!(Get-ChildItem "models\weapons" -Filter "w_advanced_handcuffs.$ext" -Recurse)) {
+              throw "Compiled model is missing required .$ext file."
+            }
+          }
+
+      - name: Commit generated model assets
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models materials
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Generated model assets are already up to date."
+          } else {
+            git commit -m "Build and add compiled handcuff model"
+            git push
+          }
+
+      - name: Upload compiled model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: advanced-handcuffs-gmod-model
+          path: |
+            models/weapons/w_advanced_handcuffs.*
+            materials/models/weapons/advanced_handcuffs/*
+          if-no-files-found: error
+          retention-days: 30
