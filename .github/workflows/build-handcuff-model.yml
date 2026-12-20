@@ -92,7 +92,7 @@ jobs:
           try {
             & $env:VTFCMD_EXE -file (Join-Path $materialRoot "handcuffs_diffuse.png") -output $materialRoot -format "dxt5" -silent
             if ($LASTEXITCODE -ne 0) { throw "VTFCmd failed converting the diffuse texture." }
-            & $env:VTFCMD_EXE -file (Join-Path $materialRoot "handcuffs_normal.png") -output $materialRoot -format "dxt5" -normal -silent
+            & $env:VTFCMD_EXE -file (Join-Path $materialRoot "handcuffs_normal.png") -output $materialRoot -format "dxt5" -silent
             if ($LASTEXITCODE -ne 0) { throw "VTFCmd failed converting the normal texture." }
           } finally { Pop-Location }
 
@@ -118,48 +118,41 @@ jobs:
       - name: Compile the GMod model
         shell: pwsh
         run: |
-          $gameRoot = Join-Path $PWD "build\gmod"
-          $modelsRoot = Join-Path $gameRoot "models\weapons"
-          New-Item -ItemType Directory -Force -Path $modelsRoot | Out-Null
-          @'
-          "GameInfo"
-          {
-              game "Garry's Mod"
-              title "Garry's Mod"
-              FileSystem
-              {
-                  SteamAppId 4000
-                  SearchPaths
-                  {
-                      Game |gameinfo_path|.
-                  }
-              }
-          }
-          '@ | Set-Content -Encoding ascii (Join-Path $gameRoot "gameinfo.txt")
           $qc = (Resolve-Path "build\source\handcuffs.qc").Path
           Push-Location $env:STUDIOMDL_DIR
           try {
-            & $env:STUDIOMDL_EXE -game $gameRoot $qc
+            # StudioMDL-CE deliberately falls back to the QC directory when no
+            # valid gameinfo.txt is supplied. Collect that deterministic output.
+            & $env:STUDIOMDL_EXE -nop4 $qc
             if ($LASTEXITCODE -ne 0) { throw "StudioMDL-CE failed with exit code $LASTEXITCODE." }
           } finally { Pop-Location }
 
+          $modelsRoot = Join-Path $PWD "build\source\models\weapons"
           $mdl = Join-Path $modelsRoot "w_advanced_handcuffs.mdl"
-          if (!(Test-Path $mdl)) { throw "StudioMDL did not produce models/weapons/w_advanced_handcuffs.mdl." }
+          if (!(Test-Path $mdl)) {
+            Get-ChildItem "build\source" -Recurse -File | Select-Object FullName,Length | Format-Table -AutoSize
+            throw "StudioMDL did not produce the expected model under build/source/models/weapons."
+          }
+          $required = @("w_advanced_handcuffs.mdl","w_advanced_handcuffs.vvd","w_advanced_handcuffs.dx90.vtx")
+          foreach ($name in $required) {
+            if (!(Test-Path (Join-Path $modelsRoot $name))) { throw "Compiler output is missing $name." }
+          }
           Get-ChildItem $modelsRoot -File | Select-Object Name,Length | Format-Table -AutoSize
 
       - name: Install compiled model into addon
         shell: pwsh
         run: |
-          if (!(Test-Path "build\gmod\models\weapons\w_advanced_handcuffs.mdl")) { throw "Compiled model missing." }
+          $compiledModels = "build\source\models\weapons"
+          $compiledMaterials = "build\gmod\materials\models\weapons\advanced_handcuffs"
+          if (!(Test-Path (Join-Path $compiledModels "w_advanced_handcuffs.mdl"))) { throw "Compiled model missing." }
+          if (!(Test-Path (Join-Path $compiledMaterials "handcuffs.vmt"))) { throw "Compiled VMT material missing." }
+          if (!(Test-Path (Join-Path $compiledMaterials "handcuffs_diffuse.vtf"))) { throw "Diffuse VTF missing." }
+          if (!(Test-Path (Join-Path $compiledMaterials "handcuffs_normal.vtf"))) { throw "Normal VTF missing." }
+
           New-Item -ItemType Directory -Force -Path "models\weapons" | Out-Null
           New-Item -ItemType Directory -Force -Path "materials\models\weapons\advanced_handcuffs" | Out-Null
-          Copy-Item "build\gmod\models\weapons\*" "models\weapons\" -Recurse -Force
-          Copy-Item "build\gmod\materials\models\weapons\advanced_handcuffs\*" "materials\models\weapons\advanced_handcuffs\" -Recurse -Force
-          foreach ($ext in @("mdl","vvd")) {
-            if (!(Get-ChildItem "models\weapons" -Filter "w_advanced_handcuffs.$ext" -Recurse)) {
-              throw "Compiled model is missing required .$ext file."
-            }
-          }
+          Copy-Item (Join-Path $compiledModels "*") "models\weapons\" -Force
+          Copy-Item (Join-Path $compiledMaterials "*") "materials\models\weapons\advanced_handcuffs\" -Force
 
       - name: Commit generated model assets
         shell: pwsh
@@ -180,6 +173,7 @@ jobs:
         with:
           name: advanced-handcuffs-gmod-model
           path: |
+            models/weapons/w_advanced_handcuffs.*
             models/weapons/w_advanced_handcuffs.*
             materials/models/weapons/advanced_handcuffs/*
           if-no-files-found: error
