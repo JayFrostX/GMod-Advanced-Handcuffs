@@ -86,10 +86,14 @@ hook.Add("SetupMove","ADVHC_PlayerMovement",function(ply,mv)
         local dest=escorter:GetPos()-escorter:GetForward()*55-escorter:GetRight()*22
         local delta=dest-ply:GetPos() delta.z=0
         if delta:Length()>18 then delta:Normalize() mv:SetVelocity(delta*115) else mv:SetVelocity(vector_origin) end
-    else mv:SetVelocity(vector_origin) end
+        mv:SetMaxSpeed(115)
+        mv:SetMaxClientSpeed(115)
+    else
+        mv:SetVelocity(vector_origin)
+        mv:SetMaxSpeed(0)
+        mv:SetMaxClientSpeed(0)
+    end
     mv:SetButtons(0)
-    mv:SetMaxSpeed(0)
-    mv:SetMaxClientSpeed(0)
 end)
 hook.Add("PlayerSwitchWeapon","ADVHC_NoSwitch",function(p) if ADVHC.IsRestrained(p) then return true end end)
 hook.Add("PlayerCanPickupWeapon","ADVHC_NoPickup",function(p) if ADVHC.IsRestrained(p) then return false end end)
