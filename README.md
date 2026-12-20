@@ -17,12 +17,12 @@ A standalone Garry's Mod handcuff SWEP designed for Sandbox and DarkRP.
 
 ## Current features
 
-- Server-authoritative restraint state.
+- Server-authoritative restraint state.\n- Custom locally rendered steel handcuffs for first-person and third-person views; no extra Workshop model dependency.
 - Supports players and standard scripted NPC entities (`IsNPC()`).
 - Restrained players cannot move, switch weapons, pick up weapons, use entities, or enter vehicles.
 - Player weapons are temporarily removed and restored on release, including the previously active weapon when available.
 - NPCs are restrained in a stationary scripted state.
-- NPC escort uses the NPC's native last-position navigation and forced-go schedule instead of teleporting the NPC with repeated `SetPos()` calls. This allows the NPC's normal locomotion animation to play when its AI/navigation supports the schedule.
+- NPC escort uses the NPC's native last-position navigation and forced-go schedule instead of teleporting the NPC with repeated `SetPos()` calls. It refreshes stale destinations and retries when the NPC stalls, while preserving normal locomotion animation when its AI/navigation supports the schedule.
 - Player escort movement.
 - Cleanup when players die/disconnect or entities are removed.
 - Default permissions: admins in Sandbox; DarkRP CP jobs and admins.
