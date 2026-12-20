@@ -1,0 +1,9 @@
+"VertexLitGeneric"
+{
+    "$basetexture" "models/weapons/advanced_handcuffs/handcuffs_diffuse"
+    "$bumpmap" "models/weapons/advanced_handcuffs/handcuffs_normal"
+    "$phong" "1"
+    "$phongboost" "0.35"
+    "$phongexponent" "18"
+    "$halflambert" "1"
+}
