@@ -121,6 +121,21 @@ jobs:
           $gameRoot = Join-Path $PWD "build\gmod"
           $modelsRoot = Join-Path $gameRoot "models\weapons"
           New-Item -ItemType Directory -Force -Path $modelsRoot | Out-Null
+          @'
+          "GameInfo"
+          {
+              game "Garry's Mod"
+              title "Garry's Mod"
+              FileSystem
+              {
+                  SteamAppId 4000
+                  SearchPaths
+                  {
+                      Game |gameinfo_path|.
+                  }
+              }
+          }
+          '@ | Set-Content -Encoding ascii (Join-Path $gameRoot "gameinfo.txt")
           $qc = (Resolve-Path "build\source\handcuffs.qc").Path
           Push-Location $env:STUDIOMDL_DIR
           try {
