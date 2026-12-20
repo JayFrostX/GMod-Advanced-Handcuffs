@@ -250,18 +250,26 @@ timer.Create("ADVHC_EscortNPCs", 0.25, 0, function()
             if not IsValid(escorter) then
                 if ADVHC.Escorts[entity] ~= nil then ADVHC.Escorts[entity] = nil end
             elseif CurTime() >= (state.nextGoal or 0) then
-                state.nextGoal = CurTime() + ADVHC.Config.NPCFollowUpdate
-                local destination = escorter:GetPos() - escorter:GetForward() * ADVHC.Config.NPCFollowDistance
+                -- Refresh the destination regularly, but only restart the schedule when
+                -- the escort has moved enough or the NPC has stalled on its previous path.
+                state.nextGoal = CurTime() + math.max(0.35, ADVHC.Config.NPCFollowUpdate)
+                local destination = escorter:GetPos()
+                    - escorter:GetForward() * ADVHC.Config.NPCFollowDistance
+                    - escorter:GetRight() * 12
                 local distanceSqr = entity:GetPos():DistToSqr(destination)
-                if distanceSqr > 110 ^ 2 then
-                    if not state.lastGoal or state.lastGoal:DistToSqr(destination) > 45 ^ 2 then
+                local velocity = entity:GetVelocity():Length2D()
+                local goalChanged = not state.lastGoal or state.lastGoal:DistToSqr(destination) > 28 ^ 2
+                local stalled = velocity < 8 and distanceSqr > 100 ^ 2
+
+                if distanceSqr > 72 ^ 2 then
+                    if goalChanged or stalled then
                         state.lastGoal = destination
                         entity:SetLastPosition(destination)
                         entity:SetSchedule(SCHED_FORCED_GO)
                     end
                 else
                     state.lastGoal = nil
-                    entity:SetSchedule(SCHED_IDLE_STAND)
+                    if velocity > 8 then entity:SetSchedule(SCHED_IDLE_STAND) end
                 end
             end
         end
