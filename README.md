@@ -59,3 +59,17 @@ end
 ## Not implemented yet
 
 This is still an evolving addon. Arrest/jail integration, escape and lockpick mechanics, a dedicated interaction menu, confiscation/inspection, custom cuff models, and sound/animation polish are not included yet.
+
+
+## Building the real handcuff model
+
+The repository includes `handcuffs.zip` and a GitHub Actions workflow that converts its `source/cuffs.glb` asset into a Source-engine model:
+
+1. Open **Actions → Build handcuff Source model** and run the workflow, or push a change to `handcuffs.zip` / the conversion script.
+2. The workflow extracts the GLB and texture maps, exports the geometry to SMD, converts the diffuse and normal maps to VTF, and compiles the QC with StudioMDL-CE.
+3. On success, it commits the compiled model files into `models/weapons/` and the materials into `materials/models/weapons/advanced_handcuffs/`.
+4. It also uploads an `advanced-handcuffs-gmod-model` build artifact.
+
+The SWEP references `models/weapons/w_advanced_handcuffs.mdl`. The compiled model is required for the weapon's real first- and third-person handcuff appearance.
+
+The workflow uses Blender for GLB import, StudioMDL-CE for Source model compilation, and VTFCmd for VTF texture conversion. Build logs are available in the Actions run if any conversion stage fails.
