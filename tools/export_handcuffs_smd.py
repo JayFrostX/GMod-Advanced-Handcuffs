@@ -76,7 +76,7 @@ with smd_path.open("w", encoding="ascii", newline="\n") as f:
             x -= center[0]
             y -= center[1]
             z -= center[2]
-            f.write("0 %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f 0\n" %
+            f.write("0 %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f 1 0 1.0\n" %
                     (x, y, z, nx, ny, nz, u, vv))
     f.write("end\n")
 
