@@ -165,6 +165,7 @@ jobs:
             Write-Host "Generated model assets are already up to date."
           } else {
             git commit -m "Build and add compiled handcuff model"
+            git pull --rebase origin main
             git push
           }
 
@@ -173,7 +174,6 @@ jobs:
         with:
           name: advanced-handcuffs-gmod-model
           path: |
-            models/weapons/w_advanced_handcuffs.*
             models/weapons/w_advanced_handcuffs.*
             materials/models/weapons/advanced_handcuffs/*
           if-no-files-found: error
